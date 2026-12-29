@@ -27,3 +27,9 @@ repo นี้ไม่มีข้อมูลเงินกู้ของใ
 ## ทดสอบ
 
 `npm test`
+
+## เปิดเว็บบน Netlify
+
+เลือก **Add new project > Import an existing project > GitHub** แล้วเลือก repo นี้ ค่าอื่นอ่านจาก `netlify.toml` ให้เอง ไม่ต้องกรอก
+
+เว็บอ่าน MRR ล่าสุดจากไฟล์ที่บอทบันทึกใน GitHub โดยตรง (`mrr` ใน `site/config.js`) Netlify จึง deploy ใหม่เฉพาะตอนแก้แอพ ไม่ใช่ทุกวัน

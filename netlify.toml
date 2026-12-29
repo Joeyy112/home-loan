@@ -1,0 +1,12 @@
+[build]
+  publish = "site"
+  # ข้ามการ deploy เมื่อบอทแค่บันทึก MRR (แพ็กเกจฟรีคิดเครดิตทุกครั้งที่ deploy) exit 0 = ข้าม
+  ignore = "[ \"$CACHED_COMMIT_REF\" != \"$COMMIT_REF\" ] && git diff --quiet $CACHED_COMMIT_REF $COMMIT_REF -- site netlify.toml ':(exclude)site/data'"
+
+[[headers]]
+  for = "/*"
+  [headers.values]
+    X-Frame-Options = "DENY"
+    X-Content-Type-Options = "nosniff"
+    Referrer-Policy = "no-referrer"
+    X-Robots-Tag = "noindex"
