@@ -39,6 +39,13 @@ jobs:
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
           git commit -m "MRR $(date +%F)" -- site/data/mrr.json
           git pull --rebase && git push
+      - name: เรียกฐานข้อมูลวันละครั้ง กันถูกพักเพราะไม่มีคนใช้
+        if: always()
+        continue-on-error: true
+        run: |
+          U=$(grep -oE 'https://[a-z0-9]+\.supabase\.co' site/config.js || true)
+          K=$(grep -oE 'sb_publishable_[A-Za-z0-9_-]+' site/config.js || true)
+          [ -z "$U" ] || curl -sS -m 30 -X POST "$U/rest/v1/rpc/pin_state" -H "apikey: $K" -H 'content-type: application/json' -d '{}'
   site:
     needs: send
     if: ${{ !cancelled() }}
