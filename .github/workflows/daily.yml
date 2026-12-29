@@ -1,0 +1,62 @@
+name: MRR รายวัน
+on:
+  schedule:
+    # เริ่มก่อนเวลาแล้วรอส่งตอน 7:00 เพราะ GitHub มักเริ่มงานช้า รอบที่สองไว้เผื่อรอบแรกไม่ทำงาน
+    - cron: '37 6 * * *'
+      timezone: 'Asia/Bangkok'
+    - cron: '11 7 * * *'
+      timezone: 'Asia/Bangkok'
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['site/**']
+permissions:
+  contents: read
+concurrency:
+  group: daily
+  cancel-in-progress: false
+jobs:
+  send:
+    if: github.event_name != 'push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node bot/mrr.mjs
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          LOAN: ${{ secrets.LOAN }}
+      - name: บันทึกค่าล่าสุด
+        run: |
+          git diff --quiet -- site/data/mrr.json && exit 0
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git commit -m "MRR $(date +%F)" -- site/data/mrr.json
+          git pull --rebase && git push
+  site:
+    needs: send
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+      contents: read
+    environment:
+      name: github-pages
+      url: ${{ steps.d.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v4
+        with:
+          path: site
+      - id: d
+        uses: actions/deploy-pages@v4
