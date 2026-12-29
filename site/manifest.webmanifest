@@ -1,1 +1,1 @@
-{"name":"ผ่อนบ้าน","short_name":"ผ่อนบ้าน","lang":"th","start_url":"./","display":"standalone","background_color":"#f3f5f4","theme_color":"#1f5fbf","icons":[{"src":"icon.svg","sizes":"any","type":"image/svg+xml"}]}
+{"name":"ผ่อนบ้าน","short_name":"ผ่อนบ้าน","lang":"th","start_url":"./","display":"standalone","background_color":"#241d17","theme_color":"#241d17","icons":[{"src":"icon-180.png","sizes":"180x180","type":"image/png"},{"src":"icon.svg","sizes":"any","type":"image/svg+xml"}]}
