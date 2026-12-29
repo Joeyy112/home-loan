@@ -60,7 +60,10 @@ async function tg(method, body) {
 async function send(text) { for (let k = 0; ; k++) try { return await tg('sendMessage', { chat_id: env.TELEGRAM_CHAT_ID, text, link_preview_options: { is_disabled: true } }) } catch (e) { if (k >= 2 || /ปฏิเสธ/.test(e.message)) throw e; await wait(5000) } }
 
 export async function main() {
-  if (!env.TELEGRAM_BOT_TOKEN) throw Error('ยังไม่ได้ใส่ Secret ชื่อ TELEGRAM_BOT_TOKEN');
+  if (!env.TELEGRAM_BOT_TOKEN) { // ยังไม่ตั้งค่า: ลองอ่านหน้าเว็บธนาคารให้รู้ว่าเข้าได้ไหม
+    try { console.log('อ่านหน้าเว็บธนาคารได้ MRR ' + (await fetchRate(JSON.parse(fs.readFileSync(FILE, 'utf8')).source, 2, 5000)).mrr) } catch (e) { console.log('อ่านหน้าเว็บธนาคารไม่ได้: ' + e.message) }
+    throw Error('ยังไม่ได้ใส่ Secret ชื่อ TELEGRAM_BOT_TOKEN');
+  }
   if (!env.TELEGRAM_CHAT_ID) { // ตั้งค่าครั้งแรก: ตอบเลขแชตกลับไปในแชตของคนที่ทักบอท
     const ids = [...new Set((await tg('getUpdates', {})).map(u => u.message?.chat).filter(c => c?.type === 'private').map(c => c.id))];
     for (const id of ids) await tg('sendMessage', { chat_id: id, text: `เลขแชตของคุณคือ ${id}\nนำไปใส่ใน GitHub Secret ชื่อ TELEGRAM_CHAT_ID` });
