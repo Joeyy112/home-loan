@@ -1,0 +1,18 @@
+import test from 'node:test'; import assert from 'node:assert/strict'; import fs from 'node:fs'; import os from 'node:os'; import http from 'node:http'; import { spawn } from 'node:child_process'; import { fileURLToPath } from 'node:url';
+import { parse, merge, alerts, message } from '../bot/mrr.mjs';
+// เงินกู้สมมุติ ใช้ทดสอบเท่านั้น
+const loan = { principal: 1e6, signed: '2026-01-05', draw: '2026-01-07', firstDue: '2026-03-01', years: 30, mrrAtSign: 7, feePct: 3, feeYears: 3, tiers: [{ from: 1, to: 12, fixed: 2, min: 3000 }, { from: 13, to: null, spread: -2, min: 5500 }] };
+const page = (m = '8.180', d = '06/03/2569') => `<td class="a">MLR</td>\n<td class="b">7.225</td><td>MOR</td><td>7.300</td><td class="a">MRR</td>\n <td class="b">${m}</td><h2>อัตราดอกเบี้ยสินเชื่อปัจจุบัน</h2><span>วันที่มีผล : ${d} , วันที่ประกาศ : 05/03/2569</span>`;
+const base = { bank: 'x', mrr: 8.18, mlr: 7.225, mor: 7.3, from: '2026-03-06', checked: '2026-12-28', sent: '', history: [{ from: '2026-03-06', mrr: 8.18 }] };
+test('อ่านหน้าเว็บ', () => { assert.deepEqual(parse(page()), { mrr: 8.18, mlr: 7.225, mor: 7.3, from: '2026-03-06' }); assert.throws(() => parse('<html>ปิดปรับปรุง</html>')); assert.throws(() => parse(page('0'))) });
+test('อัตราเปลี่ยน', () => { const r = merge(base, { mrr: 8.43, from: '2027-02-10' }); assert.equal(r.before, 8.18); assert.deepEqual(r.next.history.map(h => h.mrr), [8.18, 8.43]); assert.equal(merge(base, { mrr: 8.18, from: '2026-03-06' }).before, null); assert.match(message({ rate: r.next, before: 8.18, date: '2027-02-10' }), /ขึ้นจาก 8.18%/) });
+test('เตือนตามวันสำคัญ ครั้งเดียว', () => { const n = (a, b) => alerts(loan, 7, a, b).length; assert.equal(n('2027-01-06', '2027-01-07'), 1); assert.equal(n('2027-01-07', '2027-01-08'), 0); assert.equal(n('2028-10-06', '2028-10-07'), 1); assert.match(alerts(loan, 7, '2029-01-04', '2029-01-05')[0], /ครบ 3 ปี/); assert.equal(n('2029-01-03', '2029-01-06'), 1) });
+test('รันจริงกับเซิร์ฟเวอร์จำลอง', async () => {
+  const got = []; let ok = true; const s = http.createServer(async (q, r) => { let b = ''; for await (const c of q) b += c; if (q.url === '/page') { r.writeHead(ok ? 200 : 503); return r.end(page()) } got.push([q.url, JSON.parse(b)]); r.end(JSON.stringify({ ok: true, result: q.url.endsWith('getUpdates') ? [{ message: { chat: { id: 7, type: 'private' } } }] : {} })) }); await new Promise(r => s.listen(0, '127.0.0.1', r)); const u = 'http://127.0.0.1:' + s.address().port;
+  const f = os.tmpdir() + `/mrr-${process.pid}.json`; fs.writeFileSync(f, JSON.stringify({ ...base, source: u + '/page' }));
+  const go = e => new Promise(r => { const p = spawn(process.execPath, [fileURLToPath(new URL('../bot/mrr.mjs', import.meta.url))], { env: { PATH: process.env.PATH, MRR_FILE: f, TELEGRAM_API: u, TELEGRAM_BOT_TOKEN: 'T', TELEGRAM_CHAT_ID: '7', RETRY_MS: '1', NO_WAIT: '1', TEST_DATE: '2027-01-07', LOAN: JSON.stringify(loan), ...e } }); let o = ''; p.stdout.on('data', d => o += d); p.stderr.on('data', d => o += d); p.on('close', c => r([c, o])) });
+  let [c, o] = await go({ GITHUB_EVENT_NAME: 'schedule' }); assert.equal(c, 0, o); assert.equal(got.length, 1); assert.match(got[0][1].text, /8.18%[\s\S]*ดอกเบี้ยบ้าน[\s\S]*ครบ 1 ปี/); assert.ok(!o.includes('ดอกเบี้ยบ้าน'));
+  [c] = await go({ GITHUB_EVENT_NAME: 'schedule' }); assert.equal(got.length, 1, 'ไม่ส่งซ้ำ');
+  ok = false; await go({ GITHUB_EVENT_NAME: 'workflow_dispatch', TEST_DATE: '2027-01-08' }); assert.match(got[1][1].text, /ไม่สำเร็จ[\s\S]*ตรวจเมื่อ 7 ม.ค. 2570/); assert.equal(JSON.parse(fs.readFileSync(f)).checked, '2027-01-07');
+  await go({ TELEGRAM_CHAT_ID: '' }); assert.match(got.at(-1)[1].text, /เลขแชตของคุณคือ 7/); fs.rmSync(f); s.close();
+});
