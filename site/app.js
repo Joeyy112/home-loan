@@ -8,7 +8,7 @@ let M = null, D = { loan: null, pays: [] }, S = null, edit = null, touched = fal
 const L = () => D.loan, H = () => M.history, now = () => E.today(), minP = n => E.minOf(L(), n);
 const dur = k => { const y = Math.floor(k / 12), m = k % 12; return [y && `${y} ปี`, m && `${m} เดือน`].filter(Boolean).join(' ') || '0 เดือน' };
 function toast(t) { $('#toast').textContent = t; clearTimeout(toast.t); toast.t = setTimeout(() => $('#toast').textContent = '', 3500) }
-const why = e => ({ offline: 'ต่ออินเทอร์เน็ตไม่ได้ ยังไม่ได้บันทึก ลองอีกครั้ง', signin: 'หมดเวลาเข้าสู่ระบบ กรุณาเข้าใหม่', refused: 'ที่เก็บข้อมูลไม่ยอมให้บันทึก' })[e.code] || e.message;
+const why = e => ({ offline: 'ต่ออินเทอร์เน็ตไม่ได้ ยังไม่ได้บันทึก ลองอีกครั้ง', signin: 'แอพล็อกแล้ว ใส่รหัสอีกครั้ง', refused: 'ที่เก็บข้อมูลไม่ยอมให้บันทึก' })[e.code] || e.message;
 
 // ---------- คำนวณสถานะ ----------
 function scene(pays, until) {
@@ -26,7 +26,7 @@ const faster = (a, b) => (a.endN ?? E.maxN(L())) - (b.endN ?? E.maxN(L()));
 
 // ---------- หน้าจอ ----------
 function draw() {
-  const has = !!L(); $('#app').hidden = !has; $('#empty').hidden = has; $('#login').hidden = true; if (!has) return;
+  const has = !!L(); $('#app').hidden = !has; $('#empty').hidden = has; $('#lock').hidden = true; if (!has) return;
   calc(); const { cur, plan, next } = S, s = cur.s, paidP = L().principal - s.bal, rate = E.rateOf(L(), E.periodOf(L(), Math.max(S.t, s.d) + 1), M.mrr);
   $('#asof').textContent = 'ณ ' + thai(now()); $('#bal').textContent = f2(s.bal); $('#prog').style.width = paidP / L().principal * 100 + '%';
   $('#progT').textContent = `ตัดเงินต้นไปแล้ว ${f2(paidP)} บาท (${(paidP / L().principal * 100).toFixed(2)}%) · จ่ายดอกเบี้ยไปแล้ว ${f2(E.r2(s.paid - paidP))} บาท`;
@@ -120,9 +120,9 @@ $('#hist').onclick = async e => {
 $('#notes').onclick = e => { const n = +e.target.dataset?.min; if (n) guard(e.target, () => store.savePay({ id: uid(), date: E.dueOf(L(), n), amount: minP(n), n, at: Date.now() })) };
 $('#what').oninput = what; $('#what').onsubmit = e => e.preventDefault(); $('#offer').oninput = offer; $('#offer').onsubmit = e => e.preventDefault();
 $('#mins').onsubmit = async e => { e.preventDefault(); const v = L().tiers.map((_, i) => num(e.target['m' + i].value)), m = $('#setMsg'); if (v.some(x => !(x > 0))) { m.textContent = 'ใส่ค่างวดเป็นตัวเลขทุกช่อง'; return } m.textContent = ''; document.activeElement.blur(); if (await guard(null, () => store.saveLoan({ ...L(), tiers: L().tiers.map((t, i) => ({ ...t, min: v[i] })) }), m)) toast('บันทึกค่างวดแล้ว') };
-$('#openSet').onclick = () => { $('#where').textContent = cloud ? 'ข้อมูลเก็บในบัญชีที่ใช้ร่วมกัน เปิดได้จากทุกเครื่องที่เข้าสู่ระบบ' : 'ข้อมูลเก็บในเครื่องนี้เท่านั้น ล้างข้อมูลเบราว์เซอร์แล้วจะหาย ควรบันทึกไฟล์สำรองทุกเดือน'; $('#out').hidden = !cloud; $('#backup').disabled = !L(); $('#set').showModal() };
+$('#openSet').onclick = () => { $('#where').textContent = cloud ? 'ข้อมูลเก็บในฐานข้อมูลของคุณ เปิดได้จากทุกเครื่องด้วยรหัสเดียวกัน แอพจะล็อกเองเมื่อไม่ได้ใช้เกิน 5 นาที' : 'ข้อมูลเก็บในเครื่องนี้เท่านั้น ล้างข้อมูลเบราว์เซอร์แล้วจะหาย ควรบันทึกไฟล์สำรองทุกเดือน'; $('#out').hidden = !cloud; $('#backup').disabled = !L(); $('#set').showModal() };
 $('#backup').onclick = () => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify({ kind: 'home-loan-backup', saved: now(), loan: L(), pays: D.pays }, null, 2)], { type: 'application/json' })); a.download = `ผ่อนบ้าน-สำรอง-${now()}.json`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 60000) };
-$('#out').onclick = () => store.signOut(); $('#pick').onclick = $('#restore').onclick = () => $('#file').click();
+$('#out').onclick = () => { $('#set').close(); store.lock() }; $('#pick').onclick = $('#restore').onclick = () => $('#file').click();
 const isD = s => typeof s === 'string' && /^\d{4}-\d\d-\d\d$/.test(s) && !Number.isNaN(Date.parse(s)), isN = x => Number.isFinite(x) && x > 0;
 function checkFile(j) {
   const l = j.kind === 'home-loan-backup' ? j.loan : j, P = j.kind === 'home-loan-backup' ? j.pays : [];
@@ -136,8 +136,31 @@ $('#file').onchange = async e => {
   if (L() && !confirm(`ใช้ข้อมูลเงินกู้จากไฟล์นี้แทนของเดิม${x.pays.length ? ` และเพิ่มรายการจ่าย ${x.pays.length} รายการ` : ''} รายการที่บันทึกไว้แล้วยังอยู่ ใช่ไหม`)) return;
   if (await guard(null, async () => { await store.saveLoan(x.loan); for (const p of x.pays) await store.savePay(p) }, box)) { $('#set').close(); toast('เปิดข้อมูลแล้ว') }
 };
-$('#login').onsubmit = async e => { e.preventDefault(); const f = e.target, b = f.querySelector('button'), m = $('#logErr'); m.textContent = ''; b.disabled = true; try { await store.signIn(f.email.value.trim(), f.password.value); f.reset(); await begin() } catch (x) { m.textContent = { denied: 'อีเมลหรือรหัสผ่านไม่ถูกต้อง', member: 'บัญชีนี้ยังไม่ได้รับสิทธิ์', offline: 'ต่อเซิร์ฟเวอร์ไม่ได้ ลองอีกครั้ง' }[x.code] || 'เข้าไม่ได้ ลองอีกครั้ง' } b.disabled = false };
-const ask = () => { $('#app').hidden = $('#empty').hidden = true; $('#login').hidden = false };
+// ---------- หน้าล็อก ----------
+let pin = '', first = '', mode = '', busy = false;
+const title = { open: 'ใส่รหัส', set: 'ตั้งรหัส 6 หลัก', again: 'ใส่รหัสอีกครั้งเพื่อยืนยัน' };
+function dots() { [...$('#dots').children].forEach((x, i) => x.classList.toggle('on', i < pin.length)); $('#dots').setAttribute('aria-label', `ใส่แล้ว ${pin.length} จาก 6 หลัก`) }
+function stage(m, msg = '') { mode = m; pin = ''; dots(); $('#lockT').textContent = title[m] || 'กำลังเชื่อมต่อ'; $('#lockM').textContent = msg }
+function wrong(m, msg) { stage(m, msg); const d = $('#dots'); d.classList.remove('no'); void d.offsetWidth; d.classList.add('no'); navigator.vibrate?.(200) }
+const hold = on => { busy = on; $('#lock').classList.toggle('busy', on) };
+async function ask() {
+  $('#app').hidden = $('#empty').hidden = true; if ($('#set').open) $('#set').close(); $('#lock').hidden = false; first = ''; stage(''); hold(true);
+  try { stage(await store.pinState() === 'new' ? 'set' : 'open') } catch { stage('', 'ต่ออินเทอร์เน็ตไม่ได้ แตะตัวเลขเพื่อลองใหม่') } hold(false);
+}
+async function press(k) {
+  if (busy) return; if (!mode) return ask(); if (k === 'x') { pin = pin.slice(0, -1); return dots() }
+  if (pin.length > 5) return; pin += k; $('#lockM').textContent = ''; dots(); if (pin.length < 6) return;
+  if (mode === 'set') { first = pin; hold(true); setTimeout(() => { stage('again'); hold(false) }, 180); return }
+  if (mode === 'again' && pin !== first) { first = ''; return wrong('set', 'รหัสไม่ตรงกัน ตั้งใหม่อีกครั้ง') }
+  hold(true);
+  try {
+    const j = mode === 'again' ? await store.pinSet(pin) : await store.pinOpen(pin);
+    if (j.token) { stage('open'); first = ''; await begin() } else if (j.wait) wrong('open', `ใส่ผิดหลายครั้ง ลองใหม่ใน ${j.wait} นาที`); else if (j.state === 'ready') wrong('open', 'มีรหัสตั้งไว้แล้ว ใส่รหัสนั้น'); else if (j.state === 'new') stage('set'); else wrong('open', `รหัสไม่ถูกต้อง ลองได้อีก ${j.left} ครั้ง`);
+  } catch (e) { stage(mode === 'again' ? 'again' : 'open', e.code === 'offline' ? 'ต่ออินเทอร์เน็ตไม่ได้ ลองอีกครั้ง' : 'เปิดไม่ได้ ลองอีกครั้ง') }
+  hold(false);
+}
+$('#pad').onclick = e => { const b = e.target.closest('button'); if (b) press(b.dataset.k) };
+addEventListener('keydown', e => { if ($('#lock').hidden || e.metaKey || e.ctrlKey || e.altKey) return; const k = /^\d$/.test(e.key) ? e.key : e.key === 'Backspace' ? 'x' : ''; if (!k) return; e.preventDefault(); press(k); const b = $(`#pad [data-k="${k}"]`); b.classList.add('hit'); setTimeout(() => b.classList.remove('hit'), 120) });
 const begin = () => store.start(d => { D = d; draw() }, ask);
 let shown = now(); addEventListener('visibilitychange', () => { if (!document.hidden && now() !== shown) location.reload() });
 (async () => {
