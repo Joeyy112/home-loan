@@ -1,0 +1,11 @@
+{
+  "bank": "LH Bank",
+  "source": "https://www.lhbank.co.th/th/personal/loans/credits-interest-rates/",
+  "mrr": 8.18,
+  "mlr": 7.225,
+  "mor": 7.3,
+  "from": "2026-03-06",
+  "checked": "2026-12-29",
+  "sent": "",
+  "history": [{ "from": "2026-03-06", "mrr": 8.18 }]
+}
