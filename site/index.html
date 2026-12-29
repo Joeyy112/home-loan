@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self' https://*.supabase.co; base-uri 'none'; form-action 'self'">
+<title>ผ่อนบ้าน</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="style.css">
+<script src="config.js"></script>
+<script type="module" src="app.js"></script>
+</head>
+<body>
+<header class="top"><h1>ผ่อนบ้าน</h1><p id="mrr" class="mrr"></p><button id="openSet" class="plain">ตั้งค่า</button></header>
+<main id="app" hidden>
+  <div id="notes"></div>
+  <section class="hero" aria-label="สถานะตอนนี้">
+    <p class="lab">เงินต้นคงเหลือ <span id="asof"></span></p>
+    <p class="big"><span id="bal"></span> <small>บาท</small></p>
+    <div class="track" aria-hidden="true"><i id="prog"></i></div>
+    <p id="progT" class="sub"></p>
+    <dl class="stats" id="stats"></dl>
+  </section>
+  <div class="cols">
+  <section class="card" id="payCard">
+    <h2 id="payH">งวดนี้จะจ่ายเท่าไหร่</h2>
+    <form id="pay">
+      <label class="wide">จำนวนเงิน (บาท)<input name="amount" inputmode="decimal" autocomplete="off" required></label>
+      <div class="chips" id="chips"></div>
+      <label>วันที่จ่าย<input name="date" type="date" required></label>
+      <label>เป็นค่างวดที่<select name="n"></select></label>
+      <div id="split" class="split" aria-live="polite"></div>
+      <p id="payErr" class="err" role="alert"></p>
+      <div class="row"><button class="main" id="saveBtn">บันทึกว่าจ่ายแล้ว</button><button type="button" id="cancelEdit" class="plain" hidden>ยกเลิกการแก้</button></div>
+    </form>
+  </section>
+  <section class="card">
+    <h2>เงินต้นจะลดลงแบบไหน</h2>
+    <p class="key"><span><i class="k1"></i>แบบที่คุณจ่าย</span><span><i class="k2"></i>จ่ายขั้นต่ำตลอด</span></p>
+    <div id="chart" class="chart"></div>
+    <details><summary>ดูเป็นตารางรายปี</summary><div class="scroll" id="years"></div></details>
+  </section>
+  </div>
+  <section class="card">
+    <h2>รายการที่จ่ายแล้ว</h2>
+    <div id="hist"></div>
+  </section>
+  <div class="cols">
+  <section class="card">
+    <h2>ลองคิดล่วงหน้า</h2>
+    <form id="what">
+      <label>ถ้าจ่ายเดือนละ (บาท)<input name="amount" inputmode="decimal" autocomplete="off" value="30,000"></label>
+      <label>ไปจนถึง<select name="until"><option value="12">อีก 12 งวด</option><option value="tier">ก่อนดอกเบี้ยขึ้น</option><option value="all">จนหนี้หมด</option></select></label>
+    </form>
+    <div id="whatOut" class="out" aria-live="polite"></div>
+  </section>
+  <section class="card" id="refi">
+    <h2>รีไฟแนนซ์หรือรีเทนชัน</h2>
+    <div id="refiTop"></div>
+    <form id="offer">
+      <p class="hint">ได้ข้อเสนอมาแล้ว ใส่ตัวเลขเพื่อเทียบช่วง 3 ปีแรก</p>
+      <fieldset><legend>รีไฟแนนซ์ (ธนาคารอื่น)</legend><label>ดอกเบี้ยเฉลี่ย % ต่อปี<input name="r1" inputmode="decimal" autocomplete="off"></label><label>ค่าใช้จ่าย (บาท)<input name="c1" inputmode="decimal" autocomplete="off"></label></fieldset>
+      <fieldset><legend>รีเทนชัน (LH Bank)</legend><label>ดอกเบี้ยเฉลี่ย % ต่อปี<input name="r2" inputmode="decimal" autocomplete="off"></label><label>ค่าใช้จ่าย (บาท)<input name="c2" inputmode="decimal" autocomplete="off"></label></fieldset>
+    </form>
+    <div id="offerOut" class="out" aria-live="polite"></div>
+  </section>
+  </div>
+  <footer id="foot"></footer>
+</main>
+<main id="empty" class="empty" hidden><h2>เริ่มใช้งาน</h2><p>เลือกไฟล์ข้อมูลเงินกู้ของคุณ หรือไฟล์สำรองที่เคยบันทึกไว้ ข้อมูลจะไม่ถูกส่งขึ้น GitHub</p><button class="main" id="pick">เลือกไฟล์</button><p id="emptyErr" class="err" role="alert"></p></main>
+<form id="login" class="empty" hidden><h2>เข้าสู่ระบบ</h2><label>อีเมล<input name="email" type="email" autocomplete="username" required></label><label>รหัสผ่าน<input name="password" type="password" autocomplete="current-password" required></label><p class="err" id="logErr" role="alert"></p><button class="main">เข้าสู่ระบบ</button></form>
+<dialog id="set"><h2>ตั้งค่า</h2><p id="where"></p><div class="stack"><button id="backup" class="main">บันทึกไฟล์สำรอง</button><button id="restore" class="plain box">เปิดไฟล์ข้อมูลหรือไฟล์สำรอง</button><button id="out" class="plain box" hidden>ออกจากระบบ</button></div><h3>ค่างวดขั้นต่ำ</h3><p class="hint">ถ้าธนาคารแจ้งเปลี่ยนค่างวด แก้ตรงนี้</p><form id="mins"></form><p id="setMsg" class="err" role="alert"></p><form method="dialog"><button class="plain">ปิด</button></form></dialog>
+<input type="file" id="file" accept=".json,application/json" hidden>
+<div id="toast" role="status"></div>
+<noscript>ต้องเปิด JavaScript จึงจะใช้งานได้</noscript>
+</body>
+</html>
